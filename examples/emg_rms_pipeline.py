@@ -34,8 +34,8 @@ n_ch = info.channel_count()
 print(f"Connected: {info.name()}, {fs} Hz, {n_ch} channels")
 
 # 2. Create an outlet for the processed signal
-window_s = 0.1      # 100 ms RMS window
-hop_s = 0.02        # 20 ms hop → 50 Hz output rate
+window_s = 0.05     # 50 ms RMS window
+hop_s = 0.01        # 10 ms hop → 100 Hz output rate
 
 out_info = StreamInfo(
     name='EMG_RMS',
@@ -51,7 +51,8 @@ print(f"Publishing: EMG_RMS, {1.0/hop_s:.0f} Hz, {n_ch} channels")
 # 3. Processing loop: sliding-window RMS with scaling
 window_n = int(fs * window_s)
 hop_n = int(fs * hop_s)
-buffer = np.zeros((0, n_ch))
+buf_data = np.zeros((0, n_ch))
+buf_ts = np.zeros(0)
 scale = 1000.0      # scale to a useful range for visualization
 
 print("Processing... (Ctrl+C to stop)")
@@ -61,13 +62,17 @@ try:
         if not samples:
             continue
 
-        buffer = np.vstack([buffer, np.asarray(samples)])
+        buf_data = np.vstack([buf_data, np.asarray(samples)])
+        buf_ts = np.concatenate([buf_ts, np.asarray(timestamps)])
 
-        while len(buffer) >= window_n:
-            window = buffer[:window_n]
+        while len(buf_data) >= window_n:
+            window = buf_data[:window_n]
             rms = np.sqrt(np.mean(window ** 2, axis=0)) * scale
-            outlet.push_sample(rms.tolist())
-            buffer = buffer[hop_n:]     # slide forward by hop
+            # Use the timestamp at the center of the window
+            t = buf_ts[window_n // 2]
+            outlet.push_sample(rms.tolist(), t)
+            buf_data = buf_data[hop_n:]
+            buf_ts = buf_ts[hop_n:]
 
 except KeyboardInterrupt:
     print("\nStopped.")
