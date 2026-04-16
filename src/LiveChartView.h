@@ -52,11 +52,11 @@ private:
         float value;
     };
     std::vector<std::deque<Sample>> m_buffers;
-    double m_latestTime = 0.0;
 
-    // Shared time origin across all chart instances
+    // Shared time tracking across all chart instances
     static double s_sharedFirstTime;
     static bool   s_sharedTimeSet;
+    static double s_globalLatestTime;
 
     // For mouse panning
     bool m_isPanning = false;

@@ -19,8 +19,9 @@ static constexpr int kNumColors = 12;
 static constexpr int kMaxPointsPerSeries = 4000;
 
 // Static shared time origin for all charts
-double LiveChartView::s_sharedFirstTime = -1.0;
-bool   LiveChartView::s_sharedTimeSet   = false;
+double LiveChartView::s_sharedFirstTime  = -1.0;
+bool   LiveChartView::s_sharedTimeSet    = false;
+double LiveChartView::s_globalLatestTime = 0.0;
 
 LiveChartView::LiveChartView(int channelCount, double nominalSrate,
                              const QString &streamName, QWidget *parent)
@@ -110,8 +111,8 @@ void LiveChartView::appendSamples(const QVector<QVector<float>> &samples,
 
     for (int s = 0; s < samples.size(); ++s) {
         double t = timestamps[s] - s_sharedFirstTime;
-        if (t > m_latestTime)
-            m_latestTime = t;
+        if (t > s_globalLatestTime)
+            s_globalLatestTime = t;
 
         for (int ch = 0; ch < m_channelCount && ch < samples[s].size(); ++ch) {
             m_buffers[ch].push_back({t, samples[s][ch]});
@@ -119,7 +120,7 @@ void LiveChartView::appendSamples(const QVector<QVector<float>> &samples,
     }
 
     // Trim old data (keep 2x time window for smooth scrolling)
-    double cutoff = m_latestTime - m_timeWindow * 2.0;
+    double cutoff = s_globalLatestTime - m_timeWindow * 2.0;
     for (int ch = 0; ch < m_channelCount; ++ch) {
         while (!m_buffers[ch].empty() && m_buffers[ch].front().time < cutoff)
             m_buffers[ch].pop_front();
@@ -131,8 +132,8 @@ void LiveChartView::appendSamples(const QVector<QVector<float>> &samples,
 
 void LiveChartView::rebuildSeriesData()
 {
-    double windowStart = m_latestTime - m_timeWindow;
-    double windowEnd = m_latestTime;
+    double windowStart = s_globalLatestTime - m_timeWindow;
+    double windowEnd = s_globalLatestTime;
 
     for (int ch = 0; ch < m_channelCount; ++ch) {
         const auto &buf = m_buffers[ch];
@@ -195,8 +196,8 @@ void LiveChartView::rebuildSeriesData()
 
 void LiveChartView::updateAxes()
 {
-    double windowStart = m_latestTime - m_timeWindow;
-    double windowEnd = m_latestTime;
+    double windowStart = s_globalLatestTime - m_timeWindow;
+    double windowEnd = s_globalLatestTime;
     m_axisX->setRange(windowStart, windowEnd);
 
     if (m_autoScaleY) {
