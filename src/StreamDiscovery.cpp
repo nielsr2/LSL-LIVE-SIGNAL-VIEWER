@@ -20,19 +20,26 @@ void StreamDiscovery::stopDiscovery()
 void StreamDiscovery::run()
 {
     while (!m_stopRequested) {
-        auto results = lsl::resolve_streams(1.0);
-
         QVector<LslStreamInfo> streams;
-        for (const auto &info : results) {
-            LslStreamInfo si;
-            si.name = QString::fromStdString(info.name());
-            si.type = QString::fromStdString(info.type());
-            si.channelCount = info.channel_count();
-            si.nominalSrate = info.nominal_srate();
-            si.sourceId = QString::fromStdString(info.source_id());
-            si.hostname = QString::fromStdString(info.hostname());
-            si.uid = QString::fromStdString(info.uid());
-            streams.append(si);
+
+        try {
+            auto results = lsl::resolve_streams(1.0);
+
+            for (const auto &info : results) {
+                LslStreamInfo si;
+                si.name = QString::fromStdString(info.name());
+                si.type = QString::fromStdString(info.type());
+                si.channelCount = info.channel_count();
+                si.nominalSrate = info.nominal_srate();
+                si.sourceId = QString::fromStdString(info.source_id());
+                si.hostname = QString::fromStdString(info.hostname());
+                si.uid = QString::fromStdString(info.uid());
+                streams.append(si);
+            }
+        } catch (const std::exception &) {
+            // LSL network error — skip this scan cycle
+        } catch (...) {
+            // Unknown error — skip
         }
 
         emit streamsUpdated(streams);

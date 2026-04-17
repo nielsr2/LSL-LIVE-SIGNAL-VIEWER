@@ -19,9 +19,8 @@ public:
     void clear();
 
 signals:
-    void connectRequested(int streamIndex);
-    void disconnectRequested(int streamIndex);
-    void channelToggled(const QString &uid, int channelIndex, bool visible);
+    void connectRequested(const QString &uid);
+    void disconnectRequested(const QString &uid);
 
 private:
     QTreeWidget *m_tree = nullptr;

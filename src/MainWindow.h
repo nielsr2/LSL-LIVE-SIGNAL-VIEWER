@@ -36,8 +36,8 @@ public:
 
 private slots:
     void onStreamsUpdated(QVector<LslStreamInfo> streams);
-    void onConnectRequested(int streamIndex);
-    void onDisconnectRequested(int streamIndex);
+    void onConnectRequested(const QString &uid);
+    void onDisconnectRequested(const QString &uid);
     void onNewSamples(QVector<QVector<float>> samples, QVector<double> timestamps);
     void onConnectionLost();
     void onTimeWindowChanged(double value);

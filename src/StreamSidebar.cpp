@@ -105,13 +105,14 @@ void StreamSidebar::updateStreams(const QVector<LslStreamInfo> &streams,
         btn->setFixedHeight(26);
 
         int idx = i;
+        QString uid = s.uid;
         if (isConnected) {
-            connect(btn, &QPushButton::clicked, this, [this, idx]() {
-                emit disconnectRequested(idx);
+            connect(btn, &QPushButton::clicked, this, [this, uid]() {
+                emit disconnectRequested(uid);
             });
         } else {
-            connect(btn, &QPushButton::clicked, this, [this, idx]() {
-                emit connectRequested(idx);
+            connect(btn, &QPushButton::clicked, this, [this, uid]() {
+                emit connectRequested(uid);
             });
         }
         m_tree->setItemWidget(btnItem, 0, btn);

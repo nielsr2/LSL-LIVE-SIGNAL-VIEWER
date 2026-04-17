@@ -100,13 +100,14 @@ MainWindow::~MainWindow()
     m_discovery->stopDiscovery();
     m_discovery->wait();
 
-    // Stop all inlets
     for (auto &cs : m_connectedStreams) {
         if (cs.inlet) {
+            disconnect(cs.inlet, nullptr, this, nullptr);
             cs.inlet->stopInlet();
             cs.inlet->wait();
             delete cs.inlet;
         }
+        delete cs.chart;
     }
     m_connectedStreams.clear();
 }
@@ -188,33 +189,32 @@ void MainWindow::updateChartLayout()
     }
 }
 
-void MainWindow::onConnectRequested(int streamIndex)
+void MainWindow::onConnectRequested(const QString &uid)
 {
-    if (streamIndex < 0 || streamIndex >= m_discoveredStreams.size())
+    if (m_connectedStreams.contains(uid))
         return;
 
-    const auto &si = m_discoveredStreams[streamIndex];
+    // Find stream info by UID
+    const LslStreamInfo *si = nullptr;
+    for (const auto &s : m_discoveredStreams) {
+        if (s.uid == uid) { si = &s; break; }
+    }
+    if (!si) return;
 
-    if (m_connectedStreams.contains(si.uid))
-        return;
+    auto *inlet = new LslInletThread(si->name, si->type, si->sourceId,
+                                      si->channelCount, si->nominalSrate, this);
 
-    // Create inlet thread
-    auto *inlet = new LslInletThread(si.name, si.type, si.sourceId,
-                                      si.channelCount, si.nominalSrate, this);
-
-    // Create chart view and add to the side-by-side splitter
-    auto *chart = new LiveChartView(si.channelCount, si.nominalSrate, si.name);
+    auto *chart = new LiveChartView(si->channelCount, si->nominalSrate, si->name);
     chart->setTimeWindow(m_timeWindowSpin->value());
     m_chartSplitter->addWidget(chart);
 
     ConnectedStream cs;
-    cs.uid = si.uid;
-    cs.name = si.name;
+    cs.uid = si->uid;
+    cs.name = si->name;
     cs.inlet = inlet;
     cs.chart = chart;
-    m_connectedStreams[si.uid] = cs;
+    m_connectedStreams[si->uid] = cs;
 
-    // Wire inlet -> chart
     connect(inlet, &LslInletThread::newSamples, this, &MainWindow::onNewSamples,
             Qt::QueuedConnection);
     connect(inlet, &LslInletThread::connectionLost, this, &MainWindow::onConnectionLost,
@@ -226,24 +226,21 @@ void MainWindow::onConnectRequested(int streamIndex)
     updateSidebar();
 }
 
-void MainWindow::onDisconnectRequested(int streamIndex)
+void MainWindow::onDisconnectRequested(const QString &uid)
 {
-    if (streamIndex < 0 || streamIndex >= m_discoveredStreams.size())
-        return;
-
-    const auto &si = m_discoveredStreams[streamIndex];
-    auto it = m_connectedStreams.find(si.uid);
+    auto it = m_connectedStreams.find(uid);
     if (it == m_connectedStreams.end())
         return;
 
-    // Stop inlet
+    // Disconnect signals first to prevent queued signals from arriving after deletion
+    disconnect(it->inlet, nullptr, this, nullptr);
+
     it->inlet->stopInlet();
     it->inlet->wait();
-    delete it->inlet;
+    it->inlet->deleteLater();
 
-    // Remove chart from splitter and delete
     it->chart->setParent(nullptr);
-    delete it->chart;
+    it->chart->deleteLater();
 
     m_connectedStreams.erase(it);
 
@@ -257,7 +254,7 @@ void MainWindow::onNewSamples(QVector<QVector<float>> samples, QVector<double> t
     if (!inlet) return;
 
     for (auto &cs : m_connectedStreams) {
-        if (cs.inlet == inlet) {
+        if (cs.inlet == inlet && cs.chart) {
             cs.chart->appendSamples(samples, timestamps);
             break;
         }
@@ -272,11 +269,13 @@ void MainWindow::onConnectionLost()
     for (auto it = m_connectedStreams.begin(); it != m_connectedStreams.end(); ++it) {
         if (it->inlet == inlet) {
             QString name = it->name;
+
+            disconnect(inlet, nullptr, this, nullptr);
             inlet->wait();
-            delete inlet;
+            inlet->deleteLater();
 
             it->chart->setParent(nullptr);
-            delete it->chart;
+            it->chart->deleteLater();
 
             m_connectedStreams.erase(it);
 
