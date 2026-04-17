@@ -7,6 +7,7 @@
 #include <QFont>
 #include <QMetaType>
 #include <QVector>
+#include <QIcon>
 #include "MainWindow.h"
 #include "StreamDiscovery.h"
 
@@ -76,6 +77,43 @@ static QPixmap createSplashPixmap()
     return pix;
 }
 
+static QPixmap createIconPixmap()
+{
+    const int sz = 256;
+    QPixmap pix(sz, sz);
+    pix.fill(QColor(24, 24, 32));
+
+    QPainter p(&pix);
+    p.setRenderHint(QPainter::Antialiasing);
+
+    // Gradient accent bar at top
+    QLinearGradient grad(0, 0, sz, 0);
+    grad.setColorAt(0.0, QColor(60, 200, 140));
+    grad.setColorAt(1.0, QColor(80, 140, 255));
+    p.fillRect(0, 0, sz, 8, grad);
+
+    // Signal waves
+    for (int wave = 0; wave < 4; ++wave) {
+        double t = wave / 3.0;
+        QColor c(int(60 + 20 * t), int(200 - 60 * t), int(140 + 115 * t), 200);
+        p.setPen(QPen(c, 3));
+        QPainterPath path;
+        double yBase = sz * 0.2 + wave * (sz * 0.65 / 3.0);
+        double freq = (0.03 + wave * 0.015) * 2.0;
+        double amp = sz * (0.04 + wave * 0.012);
+        double margin = sz * 0.1;
+        path.moveTo(margin, yBase);
+        for (int x = int(margin); x <= int(sz - margin); x += 2) {
+            double y = yBase + amp * std::sin((x + wave * sz * 0.08) * freq);
+            path.lineTo(x, y);
+        }
+        p.drawPath(path);
+    }
+
+    p.end();
+    return pix;
+}
+
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
@@ -127,9 +165,13 @@ int main(int argc, char *argv[])
     );
 
     // Splash screen
-    QSplashScreen splash(createSplashPixmap());
+    QPixmap splashPix = createSplashPixmap();
+    QSplashScreen splash(splashPix);
     splash.show();
     app.processEvents();
+
+    // Set app icon (reuse splash-style icon generated at build time)
+    app.setWindowIcon(QIcon(createIconPixmap()));
 
     MainWindow window;
 

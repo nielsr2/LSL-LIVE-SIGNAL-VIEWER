@@ -46,7 +46,9 @@ set(HEADERS
 )
 
 if(WIN32 AND STATIC_BUILD)
-    add_executable(${PROJECT_NAME} WIN32 ${SOURCES} ${HEADERS})
+    add_executable(${PROJECT_NAME} WIN32 ${SOURCES} ${HEADERS} app.rc)
+elseif(WIN32)
+    add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS} app.rc)
 else()
     add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})
 endif()
